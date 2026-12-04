@@ -1,5 +1,7 @@
 # MakerWorld to Anycubic Kobra X
 
+**[Instalar pela Chrome Web Store / Install from the Chrome Web Store](https://chromewebstore.google.com/detail/makerworld-to-anycubic-ko/jmnknoldhaoolkgnmjmdfjifdbpkielh)**
+
 Extensão para Chrome (e outros navegadores Chromium) que converte os perfis de
 impressão do **MakerWorld** e projetos do **Bambu Studio** em projetos nativos do
 **Anycubic Slicer Next** para a **Anycubic Kobra X**.
@@ -35,7 +37,12 @@ do autor como alterações em cima do perfil da Kobra X.
 Tudo roda **no seu navegador**: nenhum arquivo é enviado para servidor nenhum,
 não precisa de conta nem de programa extra.
 
-## Instalação (modo desenvolvedor)
+## Instalação
+
+O jeito mais fácil é pela [Chrome Web Store](https://chromewebstore.google.com/detail/makerworld-to-anycubic-ko/jmnknoldhaoolkgnmjmdfjifdbpkielh): um clique em
+**Usar no Chrome** e as atualizações chegam sozinhas.
+
+### Modo desenvolvedor (a partir do código)
 
 1. Deixe esta pasta num lugar que não vai apagar.
 2. No Chrome, abra `chrome://extensions`.
