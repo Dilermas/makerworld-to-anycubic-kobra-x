@@ -447,7 +447,7 @@ async function downloadU1Output({
             if (downloadMethod === 'native-html') {
               // A native Blob download suggests the filename without
               // competing with download-manager extensions. Keep the link
-              // detached: injected.js blocks connected download links in Kobra X mode.
+              // detached: injected.js blocks connected download links in conversion mode.
               const link = document.createElement('a');
               link.href = outUrl;
               link.download = filename;

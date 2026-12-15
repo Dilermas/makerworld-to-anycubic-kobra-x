@@ -1,4 +1,4 @@
-// MakerWorld → Anycubic Kobra X (Anycubic Slicer Next) content script
+// MakerWorld → Anycubic (Anycubic Slicer Next) content script
 // Baseado na extensao "MakerWorld to Snapmaker U1" (Dragon2203, gwmeek, thadius83).
 // A conversao roda toda no navegador via converter.js + kx_engine.js + JSZip.
 
@@ -43,21 +43,48 @@ function createButtonIconSvg(state) {
     document.documentElement.lang || navigator.language || ''
   );
 
+  // Modelo escolhido nas opcoes (lista em KX_BRAND.models): aparece no botao.
+  let kxPrinterModel = SETTING_DEFAULTS.printerModel;
+  const kxModelShort = () => kxBrandModel(kxPrinterModel).label;
+  const kxModelFull = () => (kxModelShort().startsWith(KX_BRAND.vendor) ? '' : KX_BRAND.vendor + ' ') + kxModelShort();
+
   const UI_TEXT = UI_PT
     ? {
-        printerTab: 'Anycubic Kobra X',
-        ready: 'Converter para Anycubic Kobra X',
+        printerTab: KX_BRAND.vendor,
+        get ready() { return 'Converter para ' + kxModelFull(); },
         converting: 'Convertendo perfil',
-        success: 'Projeto da Kobra X pronto',
+        get success() { return 'Projeto da ' + kxModelShort() + ' pronto'; },
         error: 'Falha na conversão',
       }
     : {
-        printerTab: 'Anycubic Kobra X',
-        ready: 'Convert to Anycubic Kobra X',
+        printerTab: KX_BRAND.vendor,
+        get ready() { return 'Convert to ' + kxModelFull(); },
         converting: 'Converting profile',
-        success: 'Kobra X project ready',
+        get success() { return kxModelShort() + ' project ready'; },
         error: 'Conversion failed',
       };
+
+  function kxApplyPrinterModel(model) {
+    if (!model || model === kxPrinterModel || !KX_BRAND.models.some(m => m.id === model)) return;
+    const before = UI_TEXT.ready;
+    kxPrinterModel = model;
+    document.querySelectorAll('.kx-convert-button__label').forEach((el) => {
+      if (el.textContent === before) el.textContent = UI_TEXT.ready;
+    });
+    document.querySelectorAll('.kx-chip').forEach((el) => { el.title = UI_TEXT.ready; });
+    document.querySelectorAll('.kx-chip__text').forEach((el) => { el.textContent = kxModelFull(); });
+  }
+
+  try {
+    chrome.storage.sync.get({ printerModel: SETTING_DEFAULTS.printerModel }, (r) => {
+      if (!chrome.runtime?.lastError) kxApplyPrinterModel(r && r.printerModel);
+    });
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === 'sync' && changes.printerModel) kxApplyPrinterModel(changes.printerModel.newValue);
+    });
+  } catch (error) {
+    console.warn('[KX Extension] Could not read the printer model setting:', error);
+  }
 
   let u1ModeActive       = false;
   let injectedSlide      = null;
@@ -362,6 +389,27 @@ function createButtonIconSvg(state) {
       width: 29px;
       height: 20px;
     }
+    .kx-chip__caret { font-size: 11px; opacity: .8; }
+    .kx-model-menu__sep { height: 1px; margin: 6px 4px; background: rgba(0,0,0,.10); }
+    .kx-model-menu {
+      position: fixed; z-index: 2147483000;
+      min-width: 210px; padding: 6px;
+      background: #fff; color: #222;
+      border: 1px solid rgba(0,0,0,.12); border-radius: 10px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.22);
+      font: 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .kx-model-menu__title {
+      padding: 6px 10px 4px; font-size: 12px; color: #777;
+    }
+    .kx-model-menu__item {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      width: 100%; height: auto; min-height: 0; margin: 0; padding: 8px 10px; border: 0; border-radius: 6px;
+      background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    .kx-model-menu__item:hover { background: rgba(0,184,0,.10); }
+    .kx-model-menu__item[aria-checked="true"] { font-weight: 600; color: rgb(0,140,0); }
+    .kx-model-menu__item small { color: #888; font-weight: 400; }
     .kx-convert-button__icon {
       grid-column: 1;
       justify-self: end;
@@ -883,6 +931,137 @@ function createButtonIconSvg(state) {
     }
   }
 
+  // ── Escolha do modelo (seta dentro do botao) ─────────────────────────────────
+  const KX_MODELS = KX_BRAND.models.map(m => [m.id, m.label, m.bed]);
+  let kxModelMenu = null;
+
+  function kxSetMode(on) {
+    if (isConverting) return;
+    if ((u1ModeActive === true) !== on) setU1Mode(on);
+    updateU1FilterChip(document.querySelector('[data-kx-chip]'));
+    if (on) {
+      // Avisa as outras extensoes de conversao (C5, Kobra X, U1...)
+      // para desligarem o botao delas, como acontecia com as abas.
+      document.documentElement.setAttribute('data-mw-converter-active', 'kx');
+      document.dispatchEvent(new Event('mw-converter-active'));
+      turnOffSnapmakerU1Extension();
+    }
+  }
+
+  function kxCloseModelMenu() {
+    if (kxModelMenu) kxModelMenu.remove();
+    kxModelMenu = null;
+  }
+
+  function kxOpenModelMenu(anchor) {
+    kxCloseModelMenu();
+    const menu = document.createElement('div');
+    menu.className = 'kx-model-menu';
+    menu.setAttribute('role', 'menu');
+
+    const title = document.createElement('div');
+    title.className = 'kx-model-menu__title';
+    title.textContent = UI_PT ? 'Minha impressora' : 'My printer';
+    menu.append(title);
+
+    KX_MODELS.forEach(([value, name, bed]) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'kx-model-menu__item';
+      item.setAttribute('role', 'menuitemradio');
+      const current = u1ModeActive === true && value === kxPrinterModel;
+      item.setAttribute('aria-checked', String(current));
+      item.dataset.kxModel = value;
+      const left = document.createElement('span');
+      left.textContent = (current ? '\u2713 ' : '') + name;
+      const right = document.createElement('small');
+      right.textContent = bed;
+      item.append(left, right);
+      menu.append(item);
+    });
+
+    if (u1ModeActive === true) {
+      const sep = document.createElement('div');
+      sep.className = 'kx-model-menu__sep';
+      const off = document.createElement('button');
+      off.type = 'button';
+      off.className = 'kx-model-menu__item';
+      off.setAttribute('role', 'menuitem');
+      off.dataset.kxModel = 'off';
+      off.textContent = UI_PT ? 'Desligar a conversão' : 'Turn conversion off';
+      menu.append(sep, off);
+    }
+
+    document.body.append(menu);
+    const r = anchor.getBoundingClientRect();
+    const w = menu.offsetWidth;
+    const h = menu.offsetHeight;
+    let left = Math.min(r.left, window.innerWidth - w - 8);
+    left = Math.max(8, left);
+    let top = r.bottom + 8;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    kxModelMenu = menu;
+  }
+
+  // Na janela e em captura: roda antes do MakerWorld e do resto da extensao,
+  // para o clique na seta nao iniciar a conversao.
+  window.addEventListener('click', (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+
+    const item = target.closest('.kx-model-menu__item');
+    if (item) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const model = item.dataset.kxModel;
+      kxCloseModelMenu();
+      if (model === 'off') {
+        kxSetMode(false);
+        return;
+      }
+      kxApplyPrinterModel(model);
+      kxSetMode(true);
+      try {
+        chrome.storage.sync.set({ printerModel: model });
+      } catch (error) {
+        console.warn('[KX Extension] Could not save the printer model:', error);
+      }
+      return;
+    }
+
+    if (target.closest('.kx-model-menu')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+
+    const caret = target.closest('[data-kx-model-caret]');
+    if (caret) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (isConverting) return;
+      if (kxModelMenu) kxCloseModelMenu();
+      else kxOpenModelMenu(caret);
+      return;
+    }
+
+    kxCloseModelMenu();
+  }, true);
+
+  ['mousedown', 'mouseup', 'pointerdown', 'pointerup'].forEach((type) => {
+    window.addEventListener(type, (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (target && target.closest('[data-kx-model-caret], .kx-model-menu')) {
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') kxCloseModelMenu(); }, true);
+  window.addEventListener('scroll', kxCloseModelMenu, true);
+  window.addEventListener('resize', kxCloseModelMenu);
+
   // ── Button click interception ─────────────────────────────────────────────────
 
   // Reset a previous success/error result when the user interacts with
@@ -1338,7 +1517,7 @@ function createButtonIconSvg(state) {
 
       diagnostics.setMetadata({
         targetSlicer:
-          'Anycubic Slicer Next',
+          KX_BRAND.slicer,
 
         printerModel:
           currentSettings.printerModel,
@@ -1392,7 +1571,7 @@ function createButtonIconSvg(state) {
         ).replace(/\.3mf$/i, '');
 
       const outName =
-        baseName + '-KobraX.3mf';
+        baseName + '-' + kxBrandModel(currentSettings.printerModel || kxPrinterModel).label.replace(/\s+/g, '') + '.3mf';
 
       await downloadU1Output({
         converted,
@@ -2960,7 +3139,7 @@ function createButtonIconSvg(state) {
   // mutation.
 
   const U1_WINDOW_MESSAGE_SOURCE =
-    'makerworld-to-anycubic-kobra-x';
+    KX_BRAND.repo;
 
   const U1_UI_ADAPTER_VERSION =
     2;
@@ -4721,7 +4900,7 @@ function createButtonIconSvg(state) {
     updateU1FilterChip(document.querySelector('[data-kx-chip]'));
   }, true);
 
-  // Garantia: enquanto o modo Kobra X estiver ligado, a extensao do U1 fica
+  // Garantia: enquanto a conversao estiver ligado, a extensao do U1 fica
   // desligada, mesmo que tenha sido ligada antes ou por outro caminho.
   setInterval(() => {
     if (u1ModeActive && !isConverting) turnOffSnapmakerU1Extension();
@@ -4753,24 +4932,18 @@ function createButtonIconSvg(state) {
         dot.setAttribute('aria-hidden', 'true');
 
         const text = document.createElement('span');
-        text.textContent = UI_TEXT.printerTab;
+        text.className = 'kx-chip__text';
+        text.textContent = kxModelFull();
 
-        button.append(dot, text);
-        button.addEventListener('click', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (isConverting) return;
-          const turningOn = !u1ModeActive;
-          setU1Mode(turningOn);
-          updateU1FilterChip(chip);
-          if (turningOn) {
-            // Avisa as outras extensoes de conversao (C5, Kobra X, SPARKX...)
-            // para desligarem o botao delas, como acontecia com as abas.
-            document.documentElement.setAttribute('data-mw-converter-active', 'kx');
-            document.dispatchEvent(new Event('mw-converter-active'));
-            turnOffSnapmakerU1Extension();
-          }
-        });
+        const caret = document.createElement('span');
+        caret.className = 'kx-chip__caret';
+        caret.setAttribute('aria-hidden', 'true');
+        caret.textContent = '\u25BE';
+
+        // O clique abre a lista de modelos (tratado na janela, em captura).
+        button.setAttribute('data-kx-model-caret', '1');
+        button.setAttribute('aria-haspopup', 'menu');
+        button.append(dot, text, caret);
 
         chip.append(button);
         found.row.append(chip);
@@ -5069,7 +5242,7 @@ function createButtonIconSvg(state) {
 
     if (existingU1Slides.length > 1) {
       console.warn(
-        '[KX Extension] Multiple Kobra X printer entries detected in the active printer wrapper.'
+        '[KX Extension] Multiple printer entries detected in the active printer wrapper.'
       );
     }
 

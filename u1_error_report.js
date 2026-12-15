@@ -1,4 +1,4 @@
-// MakerWorld → Anycubic Kobra X conversion error report (herdado do MakerWorld to Snapmaker U1).
+// MakerWorld → Anycubic conversion error report (herdado do MakerWorld to Snapmaker U1).
 //
 // This module contains only presentation and report formatting.
 //
@@ -307,7 +307,7 @@ function buildU1ErrorReportText(
     );
 
   const lines = [
-    'MakerWorld to Anycubic Kobra X — Error Report',
+    'MakerWorld to Anycubic — Error Report',
     '',
     `Extension version: ${report.environment.converterVersion}`,
     `Browser: ${report.environment.browser}`,

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "MakerWorld to Anycubic Kobra X",
-  "version": "1.1.0",
-  "description": "Convert MakerWorld print profiles into Anycubic Slicer Next projects for the Anycubic Kobra X, right in your browser.",
+  "name": "MakerWorld to Anycubic",
+  "version": "2.0.0",
+  "description": "Convert MakerWorld print profiles into Anycubic Slicer Next projects for Anycubic printers (Kobra X, Kobra 4, Kobra S1, Kobra 3…).",
   "icons": {
     "16": "assets/icons/icon16.png",
     "32": "assets/icons/icon32.png",
@@ -10,7 +10,8 @@
     "128": "assets/icons/icon128.png"
   },
   "action": {
-    "default_title": "MakerWorld to Anycubic Kobra X",
+    "default_title": "MakerWorld to Anycubic",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "assets/icons/icon16.png",
       "32": "assets/icons/icon32.png"
@@ -54,10 +55,8 @@
     {
       "resources": [
         "assets/*",
-        "assets/kx/*",
-        "assets/kx/machine/*",
-        "assets/kx/process/*",
-        "assets/kx/filament/*",
+        "assets/kx/*/*",
+        "assets/kx/*/*/*",
         "injected.js"
       ],
       "matches": [

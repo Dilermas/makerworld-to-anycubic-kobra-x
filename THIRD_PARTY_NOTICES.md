@@ -15,7 +15,7 @@ o MakerWorld (`content.js`, `injected.js`), o download do arquivo convertido
 de diagnóstico e relatório de erro (`converter.js`, `u1_error_report.js`), a
 página de opções e a estrutura do motor de conversão.
 
-O motor foi adaptado para a Anycubic Kobra X (`kx_engine.js`); os dados de
+O motor foi adaptado para as impressoras Anycubic (`kx_engine.js`); os dados de
 perfil (`assets/kx`) e a ferramenta que os gera (`tools/gerar_perfis.py`) foram
 escritos para este projeto.
 

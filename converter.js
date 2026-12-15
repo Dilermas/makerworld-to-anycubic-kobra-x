@@ -1,4 +1,4 @@
-// Orquestrador da conversao MakerWorld/Bambu 3MF → Anycubic Kobra X (Anycubic Slicer Next).
+// Orquestrador da conversao MakerWorld/Bambu 3MF → Anycubic (Anycubic Slicer Next).
 //
 // Keeps the high-level workflow in one place:
 // O trabalho pesado fica em kx_engine.js; aqui ficam etapas, erros e diagnostico (herdado do MakerWorld to Snapmaker U1).
@@ -139,7 +139,7 @@ const U1_DIAGNOSTIC_STAGE_LABELS = Object.freeze({
     'Parse source project',
 
   [U1_DIAGNOSTIC_STAGES.BUILD_PROJECT]:
-    'Build Kobra X project',
+    'Build project',
 
   [U1_DIAGNOSTIC_STAGES.REWRITE_METADATA]:
     'Rewrite project metadata',
@@ -324,7 +324,7 @@ const U1_STAGE_ERROR_DEFAULTS = Object.freeze({
       U1_ERROR_CODES.PROJECT_BUILD_FAILED,
 
     userMessage:
-      'The Anycubic Kobra X project could not be created.',
+      'The Anycubic Slicer Next project could not be created.',
 
     userAction:
       'Copy the error report and include it when reporting the problem.',
@@ -1241,10 +1241,10 @@ async function loadFFAssetJson(relativePath) {
   return response.json();
 }
 
-// Converte os bytes de um 3MF do MakerWorld/Bambu em um projeto da Kobra X.
+// Converte os bytes de um 3MF do MakerWorld/Bambu em um projeto do fatiador.
 // Mantem a mesma assinatura usada pela extensao original (content.js e a
 // pagina de opcoes chamam convertToU1).
-async function convertToKobraXProject(inputBuffer, opts = {}) {
+async function convertBrandProject(inputBuffer, opts = {}) {
   const ownsDiagnostics = !(opts?.u1Diagnostics instanceof U1ConversionDiagnostics);
   const diagnostics = ownsDiagnostics ? createU1ConversionDiagnostics() : opts.u1Diagnostics;
   const S = U1_DIAGNOSTIC_STAGES;
@@ -1271,6 +1271,7 @@ async function convertToKobraXProject(inputBuffer, opts = {}) {
       forcedLayerHeight: opts.forcedLayerHeight,
       keepAuthorSettings: opts.keepAuthorSettings,
       padFilaments: opts.padFilaments,
+      filamentPresetMode: opts.filamentPresetMode,
       fixPlatePositions: opts.fixPlatePositions,
       forceExcludeObject: opts.forceExcludeObject,
     };
@@ -1283,7 +1284,7 @@ async function convertToKobraXProject(inputBuffer, opts = {}) {
     throwU1SimulatedFault(opts?.u1TestFault, 'project-build-failure', 'Simulated project build failure.');
 
     diagnostics.startStage(S.BUILD_PROJECT, getU1DiagnosticStageLabel(S.BUILD_PROJECT));
-    const result = await globalThis.KXEngine.convertToKobraX(localInput, engineOptions, {
+    const result = await globalThis.KXEngine.convertProject(localInput, engineOptions, {
       JSZip,
       loadJson: loadFFAssetJson,
     });
@@ -1338,4 +1339,4 @@ async function convertToKobraXProject(inputBuffer, opts = {}) {
   }
 }
 
-const convertToU1 = convertToKobraXProject;
+const convertToU1 = convertBrandProject;

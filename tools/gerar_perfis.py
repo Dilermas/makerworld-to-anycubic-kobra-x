@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Gera assets/kx a partir do Anycubic Slicer Next instalado.
+"""Gera assets/kx/<modelo> a partir do Anycubic Slicer Next instalado.
 
-    python3 tools/gerar_perfis.py
+    python3 tools/gerar_perfis.py --modelo "Anycubic Kobra X"      (um modelo)
+    python3 tools/gerar_perfis.py --todos                          (todos os de kx_settings.js)
 
 Em vez de ler os JSON de perfil direto (o fatiador ajusta varios valores ao
 carregar: limites da maquina, padroes de preenchimento, ventoinhas...), o
 script pede ao proprio Anycubic Slicer Next, pela linha de comando, para
 gravar um projeto novo com cada combinacao de impressora + processo +
-filamento. O que sai em assets/kx e exatamente o que o fatiador grava num
+filamento. O que sai em assets/kx/<modelo> e exatamente o que o fatiador grava num
 projeto sem nenhuma alteracao.
 
 Rode de novo sempre que o Anycubic Slicer Next for atualizado.
@@ -22,7 +23,7 @@ import sys
 import tempfile
 import zipfile
 
-MODEL = 'Anycubic Kobra X'
+MODEL = 'Anycubic Kobra X'   # trocado por --modelo
 
 # chaves de estado do projeto (o conversor monta; nao sao "perfil")
 STATE_KEYS = {
@@ -121,13 +122,29 @@ class Slicer:
         return settings, model, info
 
 
+def family_of(model):
+    return re.sub(r'[^a-z0-9]+', '-', model.lower().replace('anycubic ', '')).strip('-')
+
+
 def main():
+    global MODEL
     exe, profiles = find_install()
     ap = argparse.ArgumentParser()
     ap.add_argument('--fatiador', default=exe)
     ap.add_argument('--perfis', default=profiles)
-    ap.add_argument('--saida', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'kx'))
+    ap.add_argument('--modelo', default=MODEL)
+    ap.add_argument('--todos', action='store_true')
+    ap.add_argument('--saida')
     args = ap.parse_args()
+    here = os.path.dirname(os.path.abspath(__file__))
+    if args.todos:
+        text = open(os.path.join(here, '..', 'kx_settings.js'), encoding='utf-8').read()
+        for model in re.findall(r"\{ id: '([^']+)'", text):
+            subprocess.run([sys.executable, os.path.abspath(__file__), '--modelo', model], check=True)
+        return
+    MODEL = args.modelo
+    if not args.saida:
+        args.saida = os.path.join(here, '..', 'assets', 'kx', family_of(MODEL))
 
     vendor = os.path.join(args.perfis, 'Anycubic')
     vendor_index = load(os.path.join(args.perfis, 'Anycubic.json'))
@@ -182,10 +199,21 @@ def main():
     for m_path, m in raw_machines:
         name = m['name']
         nozzle = str(first(m.get('nozzle_diameter')))
-        default_process = m.get('default_print_profile')
-        default_filament = first(m.get('default_filament_profile'))
+        # O perfil de 0.8 da Kobra 4 aponta, por engano do fatiador, para os
+        # padroes da Kobra X; aqui valem os equivalentes da propria maquina.
+        def own(default):
+            return re.sub(r'@Anycubic Kobra [^ ]+(?: [A-Za-z][^ ]*)* (?=[0-9.]+ nozzle$)', f'@{MODEL} ', str(default))
+        default_process = own(m.get('default_print_profile'))
+        default_filament = own(first(m.get('default_filament_profile')))
         m_filaments = [(p, d) for p, d in raw_filaments if name in d.get('compatible_printers', [])]
         m_processes = [(p, d) for p, d in raw_processes if name in d.get('compatible_printers', [])]
+        # alguns perfis de fabrica apontam para um processo padrao que nao existe
+        # (Kobra S1 0.6 e 0.8): vale o "Standard" de camada mais alta da maquina
+        if default_process not in [d['name'] for _, d in m_processes]:
+            std = sorted((d['name'] for _, d in m_processes if ' Standard @' in d['name']),
+                         key=lambda n: float(n.split('mm')[0]))
+            default_process = (std or [m_processes[0][1]['name']])[-1]
+            print('processo padrao corrigido:', name, '->', default_process)
         f_default = path_of(m_filaments, default_filament)
 
         # filamentos: um projeto com todos de uma vez
@@ -194,8 +222,10 @@ def main():
             flat = {}
             for k in per_filament:
                 v = s.get(k)
+                if isinstance(v, list) and len(v) == 1 and len(m_filaments) > 1:
+                    v = v * len(m_filaments)      # o fatiador gravou um valor so para todos
                 if not isinstance(v, list) or len(v) != len(m_filaments):
-                    sys.exit(f'Lista por filamento com tamanho inesperado: {k}')
+                    sys.exit(f'Lista por filamento com tamanho inesperado: {k} ({name}: {len(v) if isinstance(v, list) else v} x {len(m_filaments)})')
                 flat[k] = v[i]
             if s['filament_settings_id'][i] != d['name']:
                 sys.exit(f"Ordem de filamentos inesperada: {s['filament_settings_id'][i]} != {d['name']}")

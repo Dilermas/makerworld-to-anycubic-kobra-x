@@ -1,6 +1,6 @@
 # Privacidade / Privacy
 
-**MakerWorld to Anycubic Kobra X**
+**MakerWorld to Anycubic**
 
 ## Português
 

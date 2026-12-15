@@ -6,18 +6,18 @@
   const PT = /^pt/i.test(navigator.language || '');
 
   const EN = {
-    subtitle: 'Converts MakerWorld profiles and Bambu Studio projects into Anycubic Slicer Next projects for the Kobra X.',
-    printerTitle: 'Printer', nozzle: 'Nozzle', nozzleAuto: 'Same as the project (default 0.4)',
+    subtitle: 'Converts MakerWorld profiles and Bambu Studio projects into Anycubic Slicer Next projects for your Anycubic printer. Pick the model below.',
+    printerTitle: 'Printer', model: 'Model', nozzle: 'Nozzle', nozzleAuto: 'Same as the project (default 0.4)',
     processTitle: 'Print profile', recommended: 'recommended',
-    preserveTitle: "Keep the author's profile", preserveHelp: 'Uses the Kobra X Standard profile with the same layer height as the project and applies everything the author changed on top.',
-    forceTitle: 'Always use this Kobra X profile:',
+    preserveTitle: "Keep the author's profile", preserveHelp: 'Uses the printer Standard profile with the same layer height as the project and applies everything the author changed on top.',
+    forceTitle: 'Always use this profile:',
     keepAuthorTitle: "Apply the author's settings",
-    keepAuthorHelp: 'Quality, strength (walls, infill, top/bottom), supports, speeds, seam and the other settings changed by the author. Temperatures, fans, retraction, prime tower and accelerations always stay at the Kobra X factory values.',
+    keepAuthorHelp: 'Quality, strength (walls, infill, top/bottom), supports, speeds, seam and the other settings changed by the author. Temperatures, fans, retraction, prime tower and accelerations always stay at the printer factory values.',
     filamentTitle: 'Filaments',
     filamentHelp: "The author's project references Bambu filament profiles, which Anycubic Slicer Next does not have. Each filament keeps the author's color and gets the Anycubic profile for the same material (PLA, PLA Silk, PLA Matte, PETG, TPU…). Swap in your own filament in the slicer.",
     padTitle: 'Fill up to 4 filaments', padHelp: "One per ACE slot. When off, the project keeps only the author's colors.",
     adjustTitle: 'Automatic adjustments', platesTitle: 'Reposition plates',
-    platesHelp: 'When the project was made for a different bed size (A1 mini, H2D, H2S…), moves each plate to the 260 × 260 mm Kobra X bed.',
+    platesHelp: 'When the project was made for a different bed size (A1 mini, H2D, H2S…), moves each plate to the bed of the chosen model.',
     excludeTitle: 'Enable “Exclude object”', excludeHelp: 'Lets you cancel a single part mid-print from the printer screen.',
     downloadTitle: 'Converted file download', downloadMethod: 'Method', dlStandard: 'Standard',
     dlForce: 'Force filename (Chrome API)', dlNative: 'Native HTML download',
@@ -37,7 +37,7 @@
     source: 'Origem', target: 'Destino', printer: 'Impressora', process: 'Perfil de processo',
     filaments: 'Filamentos', slot: 'Filamento', preset: 'Perfil', color: 'Cor', from: 'No projeto original',
     padded: '(completado)', authorSettings: 'Ajustes do autor aplicados', none: 'nenhum',
-    kept: 'Mantidos da Kobra X (dependem da máquina)', actions: 'Ajustes automáticos', open: 'Abra o arquivo no Anycubic Slicer Next, confira e fatie.',
+    kept: 'Mantidos da impressora (dependem da máquina)', actions: 'Ajustes automáticos', open: 'Abra o arquivo no Anycubic Slicer Next, confira e fatie.',
     layer: 'camada',
   } : {
     saved: 'Settings saved',
@@ -48,7 +48,7 @@
     source: 'Source', target: 'Target', printer: 'Printer', process: 'Process profile',
     filaments: 'Filaments', slot: 'Filament', preset: 'Profile', color: 'Color', from: 'In the original project',
     padded: '(filled)', authorSettings: "Author's settings applied", none: 'none',
-    kept: 'Kept from the Kobra X (machine dependent)', actions: 'Automatic adjustments', open: 'Open the file in Anycubic Slicer Next, review and slice.',
+    kept: 'Kept from the printer (machine dependent)', actions: 'Automatic adjustments', open: 'Open the file in Anycubic Slicer Next, review and slice.',
     layer: 'layer',
   };
 
@@ -73,6 +73,16 @@
     return r.json();
   }
 
+  // cada familia de modelos tem a sua pasta de perfis
+  async function loadIndex() {
+    try {
+      index = await loadJson('assets/kx/' + kxBrandModel(settings.printerModel).family + '/index.json');
+    } catch (e) {
+      console.error(e);
+      index = null;
+    }
+  }
+
   function machineNameFor(model, nozzle) {
     const n = nozzle === 'auto' ? '0.4' : nozzle;
     return `${model} ${n} nozzle`;
@@ -82,7 +92,7 @@
     const select = $('forcedLayerHeight');
     const machine = machineNameFor(settings.printerModel, settings.nozzle);
     const processes = (index?.processes || [])
-      .filter(p => p.compatiblePrinters.includes(machine) && p.standard)
+      .filter(p => p.compatiblePrinters.includes(machine) && p.standard !== false)
       .sort((a, b) => Number(a.layerHeight) - Number(b.layerHeight));
     select.replaceChildren(...processes.map(p => {
       const o = document.createElement('option');
@@ -94,9 +104,27 @@
     if ([...select.options].some(o => o.value === wanted)) select.value = wanted;
   }
 
+  // so os bicos que o modelo escolhido tem
+  function fillNozzleOptions() {
+    const select = $('nozzle');
+    const have = [...new Set((index?.machines || []).filter(m => m.model === settings.printerModel).map(m => m.nozzle))]
+      .sort((a, b) => Number(a) - Number(b));
+    [...select.options].forEach(o => { if (o.value !== 'auto') o.remove(); });
+    for (const n of have) {
+      const o = document.createElement('option');
+      o.value = n;
+      o.textContent = n + ' mm';
+      select.append(o);
+    }
+    if (settings.nozzle !== 'auto' && !have.includes(settings.nozzle)) settings.nozzle = 'auto';
+  }
+
   function render() {
+    $('printerModel').value = settings.printerModel;
+    fillNozzleOptions();
     $('nozzle').value = settings.nozzle;
     document.querySelectorAll('input[name=printProfileMode]').forEach(r => { r.checked = r.value === settings.printProfileMode; });
+    document.querySelectorAll('input[name=filamentPresetMode]').forEach(r => { r.checked = r.value === settings.filamentPresetMode; });
     $('keepAuthorSettings').checked = settings.keepAuthorSettings !== false;
     $('padFilaments').checked = settings.padFilaments === true;
     $('fixPlatePositions').checked = settings.fixPlatePositions !== false;
@@ -118,7 +146,14 @@
   }
 
   function bind() {
+    $('printerModel').addEventListener('change', async e => {
+      settings.printerModel = e.target.value;
+      await loadIndex();
+      fillNozzleOptions();
+      save({ printerModel: e.target.value, nozzle: settings.nozzle }).then(render);
+    });
     $('nozzle').addEventListener('change', e => { save({ nozzle: e.target.value }).then(fillLayerOptions); });
+    document.querySelectorAll('input[name=filamentPresetMode]').forEach(r => r.addEventListener('change', () => save({ filamentPresetMode: r.value })));
     $('forcedLayerHeight').addEventListener('change', e => save({ forcedLayerHeight: e.target.value, printProfileMode: 'force' }).then(render));
     document.querySelectorAll('input[name=printProfileMode]').forEach(r => r.addEventListener('change', () => save({ printProfileMode: r.value })));
     for (const id of ['keepAuthorSettings', 'padFilaments', 'fixPlatePositions', 'forceExcludeObject']) {
@@ -214,8 +249,8 @@
     showResult('', [el('p', {}, MSG.converting, ' ', file.name)]);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const { bytes: out, report } = await KXEngine.convertToKobraX(bytes, settings, { JSZip, loadJson });
-      const suffix = '-KobraX.3mf';
+      const { bytes: out, report } = await KXEngine.convertProject(bytes, settings, { JSZip, loadJson });
+      const suffix = '-' + kxBrandModel(settings.printerModel).label.replace(/\s+/g, '') + '.3mf';
       const outName = file.name.replace(/\.3mf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + suffix;
       await downloadBytes(out, outName);
       showResult('ok', reportNodes(report, outName));
@@ -232,11 +267,13 @@
 
   (async () => {
     settings = await storage.get(KX_SETTING_DEFAULTS);
-    try {
-      index = await loadJson('assets/kx/index.json');
-    } catch (e) {
-      console.error(e);
-    }
+    $('printerModel').replaceChildren(...KX_BRAND.models.map(m => {
+      const o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = `${m.label} (${m.bed})`;
+      return o;
+    }));
+    await loadIndex();
     render();
     bind();
   })();

@@ -34,7 +34,14 @@ d.polygon([(fx,y0),(fx+fw-c,y0),(fx+fw,y0+c),(fx+fw,y0+fh),(fx,y0+fh)],fill=W)
 d.polygon([(fx+fw-c,y0),(fx+fw,y0+c),(fx+fw-c,y0+c)],fill=(150,150,150,255))
 d.text((fx+fw/2,y0+fh-70),'3MF',font=small,fill=(0,0,0,255),anchor='mm')
 ay=y0+fh/2; d.line([(360,ay),(500,ay)],fill=W,width=44); d.polygon([(480,ay-75),(570,ay),(480,ay+75)],fill=W)
-d.text((770,ay+6),'KX',font=big,fill=W,anchor='mm')
+import math
+cx, cy, R = 770, ay, 150
+P = [(cx + R * math.cos(math.radians(a)), cy + R * math.sin(math.radians(a))) for a in (-90, -30, 30, 90, 150, 210)]
+d.line(P + [P[0]], fill=W, width=34, joint='curve')
+for q in (P[1], P[3], P[5]):
+    d.line([(cx, cy), q], fill=W, width=34)
+for q in P + [(cx, cy)]:
+    d.ellipse([q[0] - 17, q[1] - 17, q[0] + 17, q[1] + 17], fill=W)
 out=sys.argv[1]
 for s in (16,32,48,128,512): img.resize((s,s),Image.LANCZOS).save(f'{out}/icon{s}.png')
 sh=Image.new('RGB',(760,540),(60,62,66)); a=Image.open(f'{out}/icon512.png'); sh.paste(a,(14,14),a)

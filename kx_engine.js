@@ -15,12 +15,16 @@
 //      copiados como estao.
 
 (function (root) {
+  const BRAND = root.KX_BRAND ||
+    (typeof require === 'function' ? require('./kx_settings.js').KX_BRAND : null);
+  if (!BRAND) throw new Error('kx_settings.js was not loaded');
+
   'use strict';
 
   const ENGINE_VERSION = '1.0.0';
 
   const DEFAULT_OPTIONS = Object.freeze({
-    printerModel: 'Anycubic Kobra X',
+    printerModel: BRAND.defaultModel,
     nozzle: 'auto',                       // 'auto' | '0.25' | '0.4' | '0.6' | '0.8'
     printProfileMode: 'preserve',         // 'preserve' (camada do autor) | 'force'
     forcedLayerHeight: '0.20',
@@ -123,13 +127,13 @@
   // Leitura de perfis
   // ---------------------------------------------------------------------------
 
-  async function loadProfileData(loadJson, index, machineEntry, processEntry, filamentNames) {
-    const machine = await loadJson('assets/kx/' + machineEntry.file);
-    const process = await loadJson('assets/kx/' + processEntry.file);
+  async function loadProfileData(loadJson, assetRoot, index, machineEntry, processEntry, filamentNames) {
+    const machine = await loadJson(assetRoot + machineEntry.file);
+    const process = await loadJson(assetRoot + processEntry.file);
     const filaments = [];
     for (const name of filamentNames) {
       const entry = index.filaments.find(f => f.name === name);
-      filaments.push({ entry, flat: await loadJson('assets/kx/' + entry.file) });
+      filaments.push({ entry, flat: await loadJson(assetRoot + entry.file) });
     }
     return { machine, process, filaments };
   }
@@ -146,7 +150,11 @@
         report.warnings.push(`O projeto foi feito para bico ${src} mm, que a ${model} não tem; usado bico 0.4 mm.`);
       }
     }
-    const machine = machines.find(m => m.nozzle === String(nozzle)) || machines.find(m => m.nozzle === '0.4');
+    let machine = machines.find(m => m.nozzle === String(nozzle));
+    if (!machine) {
+      machine = machines.find(m => m.nozzle === '0.4') || machines[0];
+      report.warnings.push(`A ${model} não tem bico ${nozzle} mm; usado bico ${machine.nozzle} mm.`);
+    }
     return machine;
   }
 
@@ -423,10 +431,14 @@
   // Conversao principal
   // ---------------------------------------------------------------------------
 
-  async function convertToKobraX(inputBytes, userOptions, env) {
+  async function convertProject(inputBytes, userOptions, env) {
     const JSZip = env.JSZip;
     const loadJson = env.loadJson;
     const options = { ...DEFAULT_OPTIONS, ...(userOptions || {}) };
+    const modelInfo = BRAND.models.find(m => m.id === options.printerModel);
+    if (!modelInfo) throw new Error(`Impressora desconhecida: ${options.printerModel}`);
+    const modelLabel = modelInfo.label;
+    const assetRoot = 'assets/kx/' + modelInfo.family + '/';
     const report = {
       engineVersion: ENGINE_VERSION,
       warnings: [],
@@ -445,7 +457,7 @@
     if (settingsFile) {
       source = JSON.parse(await settingsFile.async('string'));
     } else {
-      report.warnings.push('O 3MF não tem configurações de impressão (não veio do Bambu Studio/MakerWorld); usados só os perfis de fábrica da Kobra X.');
+      report.warnings.push(`O 3MF não tem configurações de impressão (não veio do Bambu Studio/MakerWorld); usados só os perfis de fábrica da ${modelLabel}.`);
     }
     report.source = {
       printer: String(source.printer_settings_id || source.printer_model || ''),
@@ -454,7 +466,7 @@
       application: '',
     };
 
-    const index = await loadJson('assets/kx/index.json');
+    const index = await loadJson(assetRoot + 'index.json');
     const machineEntry = chooseMachine(index, options, source, report);
     const processEntry = chooseProcess(index, machineEntry.name, options, source, report);
 
@@ -468,7 +480,7 @@
     const filamentPlan = srcColors.map((color, i) => {
       const choice = chooseFilamentName(index, machineEntry, srcTypes[i] || 'PLA', srcNames[i] || '');
       if (choice.fallback) {
-        report.warnings.push(`Filamento ${i + 1} (${srcNames[i] || srcTypes[i] || '?'}) sem equivalente direto na Kobra X; usado ${choice.name}.`);
+        report.warnings.push(`Filamento ${i + 1} (${srcNames[i] || srcTypes[i] || '?'}) sem equivalente direto na ${modelLabel}; usado ${choice.name}.`);
       }
       return { color: String(color).toUpperCase().slice(0, 7), preset: choice.name, source: srcNames[i] || '', type: srcTypes[i] || '' };
     });
@@ -484,7 +496,7 @@
       }
     }
 
-    const data = await loadProfileData(loadJson, index, machineEntry, processEntry, filamentPlan.map(f => f.preset));
+    const data = await loadProfileData(loadJson, assetRoot, index, machineEntry, processEntry, filamentPlan.map(f => f.preset));
     const meta = index.generatedFrom || {};
 
     // ---------------- base: o que o Anycubic Slicer Next grava num projeto novo
@@ -533,7 +545,7 @@
       const srcWidth = num(source.prime_tower_width);
       const dstWidth = num(combined.prime_tower_width);
       if (srcColors.length > 1 && Number.isFinite(srcWidth) && Number.isFinite(dstWidth) && srcWidth < dstWidth - 10) {
-        report.warnings.push(`O autor usou uma torre de purga de ${srcWidth} mm de largura; a da Kobra X tem ${dstWidth} mm e ficou na posição que ele escolheu. Se o fatiador acusar conflito com a peça, arraste a torre para um canto livre.`);
+        report.warnings.push(`O autor usou uma torre de purga de ${srcWidth} mm de largura; a da ${modelLabel} tem ${dstWidth} mm e ficou na posição que ele escolheu. Se o fatiador acusar conflito com a peça, arraste a torre para um canto livre.`);
       }
     }
 
@@ -546,7 +558,11 @@
     }
     if (num(combined.raft_first_layer_expansion) < 0) {
       combined.raft_first_layer_expansion = base.raft_first_layer_expansion;
-      report.actions.push('Expansão negativa da 1ª camada da balsa voltou ao padrão da Kobra X.');
+      report.actions.push(`Expansão negativa da 1ª camada da balsa voltou ao padrão da ${modelLabel}.`);
+    }
+    if (num(combined.tree_support_wall_count) < 0) {
+      combined.tree_support_wall_count = base.tree_support_wall_count;
+      report.actions.push(`Paredes do suporte em árvore em "automático" (valor que o Anycubic Slicer Next não aceita): voltou ao padrão da ${modelLabel}.`);
     }
     if (options.forceExcludeObject) {
       combined.exclude_object = '1';
@@ -628,14 +644,14 @@
       const moved = repositionPlates(modelXml, modelSettingsXml, sourceArea, targetArea, report);
       if (moved) {
         modelXml = moved;
-        report.actions.push(`Placas reposicionadas da mesa de origem para a mesa da Kobra X (${report.plates.movedPlates} placa(s)).`);
+        report.actions.push(`Placas reposicionadas da mesa de origem para a mesa da ${modelLabel} (${report.plates.movedPlates} placa(s)).`);
       }
       if (report.plates && report.plates.skippedPlates.length) {
         report.warnings.push(`Placas não reposicionadas (confira no Anycubic Slicer Next): ${report.plates.skippedPlates.join(', ')}`);
       }
     }
     if (sourceArea && targetArea && (sourceArea.width > targetArea.width + 0.5 || sourceArea.height > targetArea.height + 0.5)) {
-      report.warnings.push(`A mesa de origem (${sourceArea.width}x${sourceArea.height} mm) é maior que a da Kobra X (${targetArea.width}x${targetArea.height} mm); confira se as peças cabem.`);
+      report.warnings.push(`A mesa de origem (${sourceArea.width}x${sourceArea.height} mm) é maior que a da ${modelLabel} (${targetArea.width}x${targetArea.height} mm); confira se as peças cabem.`);
     }
     // Impressao "objeto por objeto": a folga do cabecote muda de maquina para
     // maquina. Nao muda a escolha do autor, so avisa.
@@ -674,7 +690,7 @@
     return { bytes, report, settings: ordered };
   }
 
-  const api = { ENGINE_VERSION, DEFAULT_OPTIONS, convertToKobraX, isBlockedKey, chooseFilamentName };
+  const api = { ENGINE_VERSION, DEFAULT_OPTIONS, convertProject, isBlockedKey, chooseFilamentName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.KXEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

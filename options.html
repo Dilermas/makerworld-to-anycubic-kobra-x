@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MakerWorld to Anycubic Kobra X</title>
+  <title>MakerWorld to Anycubic</title>
   <link rel="icon" href="assets/icons/icon32.png">
   <link rel="stylesheet" href="options.css">
 </head>
@@ -11,8 +11,8 @@
   <header class="top">
     <img src="assets/icons/icon128.png" alt="" width="56" height="56">
     <div>
-      <h1>MakerWorld to Anycubic Kobra X</h1>
-      <p class="sub" data-i18n="subtitle">Converte perfis do MakerWorld e projetos do Bambu Studio em projetos do Anycubic Slicer Next para a Kobra X.</p>
+      <h1>MakerWorld to Anycubic</h1>
+      <p class="sub" data-i18n="subtitle">Converte perfis do MakerWorld e projetos do Bambu Studio em projetos do Anycubic Slicer Next para a sua impressora Anycubic. Escolha o modelo abaixo.</p>
     </div>
     <span class="version" id="version"></span>
   </header>
@@ -22,13 +22,13 @@
       <h2 data-i18n="printerTitle">Impressora</h2>
       <div class="grid">
         <label class="field">
+          <span data-i18n="model">Modelo</span>
+          <select id="printerModel"></select>
+        </label>
+        <label class="field">
           <span data-i18n="nozzle">Bico</span>
           <select id="nozzle">
             <option value="auto" data-i18n="nozzleAuto">Igual ao do projeto (padrão 0.4)</option>
-            <option value="0.25">0.25 mm</option>
-            <option value="0.4">0.4 mm</option>
-            <option value="0.6">0.6 mm</option>
-            <option value="0.8">0.8 mm</option>
           </select>
         </label>
       </div>
@@ -41,13 +41,13 @@
           <input type="radio" name="printProfileMode" value="preserve">
           <span>
             <b data-i18n="preserveTitle">Manter o perfil do autor</b> <em class="tag" data-i18n="recommended">recomendado</em><br>
-            <small data-i18n="preserveHelp">Usa o perfil Standard da Kobra X com a mesma altura de camada do projeto e aplica por cima tudo o que o autor mudou.</small>
+            <small data-i18n="preserveHelp">Usa o perfil Standard da impressora com a mesma altura de camada do projeto e aplica por cima tudo o que o autor mudou.</small>
           </span>
         </label>
         <label class="radio">
           <input type="radio" name="printProfileMode" value="force">
           <span>
-            <b data-i18n="forceTitle">Sempre usar este perfil da Kobra X:</b>
+            <b data-i18n="forceTitle">Sempre usar este perfil:</b>
             <select id="forcedLayerHeight"></select>
           </span>
         </label>
@@ -56,7 +56,7 @@
         <input type="checkbox" id="keepAuthorSettings">
         <span>
           <b data-i18n="keepAuthorTitle">Aplicar os ajustes do autor</b><br>
-          <small data-i18n="keepAuthorHelp">Qualidade, resistência (paredes, preenchimento, topo/fundo), suporte, velocidades, costura e demais ajustes que o autor mudou no projeto. Temperaturas, ventoinhas, retração, torre de purga e acelerações ficam sempre com os valores de fábrica da Kobra X.</small>
+          <small data-i18n="keepAuthorHelp">Qualidade, resistência (paredes, preenchimento, topo/fundo), suporte, velocidades, costura e demais ajustes que o autor mudou no projeto. Temperaturas, ventoinhas, retração, torre de purga e acelerações ficam sempre com os valores de fábrica da impressora.</small>
         </span>
       </label>
     </section>
@@ -76,7 +76,7 @@
       <label class="check">
         <input type="checkbox" id="fixPlatePositions">
         <span><b data-i18n="platesTitle">Reposicionar placas</b><br>
-        <small data-i18n="platesHelp">Quando o projeto foi feito para uma mesa de outro tamanho (A1 mini, H2D, H2S…), leva cada placa para a mesa de 260 × 260 mm da Kobra X.</small></span>
+        <small data-i18n="platesHelp">Quando o projeto foi feito para uma mesa de outro tamanho (A1 mini, H2D, H2S…), leva cada placa para a mesa do modelo escolhido.</small></span>
       </label>
       <label class="check">
         <input type="checkbox" id="forceExcludeObject">
