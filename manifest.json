@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MakerWorld to Anycubic",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Convert MakerWorld print profiles into Anycubic Slicer Next projects for your Anycubic printer.",
   "icons": {
     "16": "assets/icons/icon16.png",
@@ -42,6 +42,7 @@
         "lib/jszip.min.js",
         "kx_settings.js",
         "u1_download_settings.js",
+        "mw_text.js",
         "kx_engine.js",
         "converter.js",
         "u1_error_report.js",
